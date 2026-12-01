@@ -1,5 +1,5 @@
 name: Suggestion
-description: An idea or change for Tooltip Thread Fixes
+description: "An idea or change for Tooltip Thread Fixes"
 labels: [enhancement]
 body:
   - type: textarea
