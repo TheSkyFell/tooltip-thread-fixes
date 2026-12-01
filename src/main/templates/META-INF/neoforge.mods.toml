@@ -1,0 +1,29 @@
+modLoader="javafml"
+loaderVersion="${loader_version_range}"
+license="${mod_license}"
+issueTrackerURL="https://github.com/TheSkyFell/mint-machine-mods/issues"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+displayURL="https://github.com/TheSkyFell/mint-machine-mods"
+authors="${mod_authors}"
+credits="Made for the Create: Mint & Machine modpack"
+description='''
+Client only. Stops crashes when the creative inventory's search is used, caused by mods whose tooltip code breaks when two threads run it for the first time at once (the creative search index is built on a background thread while tooltips are drawn). It runs each of those first uses ahead of time on the main thread: Applied Botanical Machinery's tooltip lists, Create: Simulated's number format, Curios' slot attributes (with Relics' and the server's slot names) and Botania's bauble UUIDs. Each part only runs when its mod is installed.
+'''
+
+[[dependencies.${mod_id}]]
+    modId="neoforge"
+    type="required"
+    versionRange="${neo_version_range}"
+    ordering="NONE"
+    side="CLIENT"
+
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    type="required"
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="CLIENT"
