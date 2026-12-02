@@ -2,6 +2,7 @@ package com.mintmachine.tooltipfixes;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -11,6 +12,7 @@ import java.util.Set;
 
 import org.slf4j.Logger;
 
+import com.google.common.collect.Multimap;
 import com.mojang.logging.LogUtils;
 
 import net.minecraft.client.Minecraft;
@@ -77,13 +79,18 @@ public final class TooltipThreadFixes {
     static final List<String> BOTANIA_BAUBLE_IDS = List.of("botania:pixie_ring", "botania:reach_ring", "botania:knockback_belt", "botania:odin_ring");
 
     private boolean startupDone;
+    /** Curios' SlotAttribute.getOrCreate and CuriosApi.getSlots, looked up once (the server's list is read every second for 30 s). */
+    private Method slotAttributeGetOrCreate;
+    private Method curiosGetSlots;
     private final Set<String> curiosNames = new HashSet<>();
     private int joinTicks;
     private boolean joinWarned;
 
     private Botania botania;
     private boolean botaniaLooked;
-    private int botaniaStacks, botaniaTabs, botaniaChecked;
+    private int botaniaStacks;
+    private int botaniaTabs;
+    private int botaniaChecked;
     private long botaniaMs;
     private boolean botaniaWarned;
 
@@ -156,7 +163,7 @@ public final class TooltipThreadFixes {
         }
         try {
             Object format = Class.forName("dev.simulated_team.simulated.client.BlockPropertiesTooltip").getField("DECIMAL_FORMAT").get(null);
-            String text = ((java.text.NumberFormat) format).format(1.25);
+            String text = ((NumberFormat) format).format(1.25);
             LOG.info("[Tooltip Thread Fixes] Set up Simulated's tooltip number format (1.25 -> {})", text);
         } catch (Throwable e) {
             LOG.warn("[Tooltip Thread Fixes] Could not set up Simulated's tooltip number format: {}", e.toString());
@@ -166,7 +173,10 @@ public final class TooltipThreadFixes {
     // Curios -----------------------------------------------------------------------------------------------------------
 
     private int createCuriosSlots(Collection<String> names) throws ReflectiveOperationException {
-        Method getOrCreate = Class.forName("top.theillusivec4.curios.api.SlotAttribute").getMethod("getOrCreate", String.class);
+        if (slotAttributeGetOrCreate == null) {
+            slotAttributeGetOrCreate = Class.forName("top.theillusivec4.curios.api.SlotAttribute").getMethod("getOrCreate", String.class);
+        }
+        Method getOrCreate = slotAttributeGetOrCreate;
         int added = 0;
         for (String name : names) {
             if (!curiosNames.add(name)) {
@@ -209,7 +219,7 @@ public final class TooltipThreadFixes {
                     continue;
                 }
                 Object modifiers = slots.getClass().getMethod("getModifiers").invoke(slots);
-                for (Object key : ((com.google.common.collect.Multimap<?, ?>) modifiers).keySet()) {
+                for (Object key : ((Multimap<?, ?>) modifiers).keySet()) {
                     names.add(String.valueOf(key));
                 }
             } catch (Throwable ignored) {
@@ -225,7 +235,10 @@ public final class TooltipThreadFixes {
             if (level == null) {
                 return;
             }
-            Object slots = Class.forName("top.theillusivec4.curios.api.CuriosApi").getMethod("getSlots", Level.class).invoke(null, level);
+            if (curiosGetSlots == null) {
+                curiosGetSlots = Class.forName("top.theillusivec4.curios.api.CuriosApi").getMethod("getSlots", Level.class);
+            }
+            Object slots = curiosGetSlots.invoke(null, level);
             List<String> names = new ArrayList<>();
             for (Object key : ((Map<?, ?>) slots).keySet()) {
                 names.add(String.valueOf(key));
