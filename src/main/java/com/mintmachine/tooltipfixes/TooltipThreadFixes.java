@@ -9,6 +9,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.slf4j.Logger;
 
@@ -91,13 +94,15 @@ public final class TooltipThreadFixes {
     private int joinTicks;
     private boolean joinWarned;
 
+    // Creative tabs can be built on more than one thread (the game's and JEI's), so these are shared safely
     private Botania botania;
     private boolean botaniaLooked;
-    private int botaniaStacks;
-    private int botaniaTabs;
+    private final AtomicInteger botaniaStacks = new AtomicInteger();
+    private final AtomicInteger botaniaTabs = new AtomicInteger();
+    private final AtomicLong botaniaMs = new AtomicLong();
+    private final AtomicBoolean botaniaWarned = new AtomicBoolean();
+    /** Tab builds already checked for; only read and written on the render thread. */
     private int botaniaChecked;
-    private long botaniaMs;
-    private boolean botaniaWarned;
 
     public TooltipThreadFixes(IEventBus modBus) {
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, ScreenEvent.Init.Post.class, this::onFirstScreen);
@@ -273,7 +278,7 @@ public final class TooltipThreadFixes {
 
     private record Botania(Class<?> baubleItem, Method getUuid, List<Class<?>> classes) {}
 
-    private Botania botania() {
+    private synchronized Botania botania() {
         if (botaniaLooked) {
             return botania;
         }
@@ -324,18 +329,17 @@ public final class TooltipThreadFixes {
             if (event.getTab().getType() == CreativeModeTab.Type.SEARCH) {
                 return;
             }
-            botaniaTabs++;
+            botaniaTabs.incrementAndGet();
             long start = System.currentTimeMillis();
             // Most stacks are in both sets (the same object), so only the tab's own entries are counted
-            botaniaStacks += giveBaubleIds(b, event.getParentEntries());
+            botaniaStacks.addAndGet(giveBaubleIds(b, event.getParentEntries()));
             giveBaubleIds(b, event.getSearchEntries());
-            botaniaMs += System.currentTimeMillis() - start;
+            botaniaMs.addAndGet(System.currentTimeMillis() - start);
         } catch (Throwable e) {
-            if (!botaniaWarned) {
+            if (botaniaWarned.compareAndSet(false, true)) {
                 LOG.warn("[Tooltip Thread Fixes] Could not give Botania baubles their UUID in a creative tab: {}",
                         e.toString());
             }
-            botaniaWarned = true;
         }
     }
 
@@ -344,14 +348,15 @@ public final class TooltipThreadFixes {
      * one.
      */
     private void onCreativeScreen(ScreenEvent.Init.Post event) {
-        if (botaniaTabs == botaniaChecked || !(event.getScreen() instanceof CreativeModeInventoryScreen)) {
+        int tabs = botaniaTabs.get();
+        if (tabs == botaniaChecked || !(event.getScreen() instanceof CreativeModeInventoryScreen)) {
             return;
         }
-        botaniaChecked = botaniaTabs;
+        botaniaChecked = tabs;
         try {
             Collection<ItemStack> items = CreativeModeTabs.searchTab().getDisplayItems();
-            String summary = "Gave " + botaniaStacks + " Botania bauble stacks their UUID across " + botaniaTabs
-                    + " creative tab builds (" + botaniaMs + " ms in all)";
+            String summary = "Gave " + botaniaStacks.get() + " Botania bauble stacks their UUID across " + tabs
+                    + " creative tab builds (" + botaniaMs.get() + " ms in all)";
             // The search list is a set that compares item and data, so a plain stack only matches one without a UUID
             if (!(items instanceof Set<ItemStack> set)) {
                 LOG.info("[Tooltip Thread Fixes] {}; the creative search list is not a set, so it was not checked",
