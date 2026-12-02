@@ -68,7 +68,8 @@ public final class TooltipThreadFixes {
 
     /** Every Curios slot name the Create: Mint &amp; Machine pack defines, so they exist before any world loads. */
     static final List<String> CURIOS_SLOTS = List.of("an_focus", "aviator_goggles", "back", "backpack", "bank_meter",
-            "belt", "body", "bracelet", "bundle", "card", "charm", "curio", "dynamic_lantern", "elytra", "feet", "goggles",
+            "belt", "body", "bracelet", "bundle", "card", "charm", "curio", "dynamic_lantern", "elytra", "feet",
+            "goggles",
             "hands", "head", "linked_typewriter", "necklace", "ring", "rings", "talisman", "tank", "waist");
 
     static final List<String> BOTANIA_BAUBLE_CLASSES = List.of(
@@ -76,10 +77,14 @@ public final class TooltipThreadFixes {
             "velrondevs.botania.common.item.equipment.bauble.RingOfFarReachItem",
             "velrondevs.botania.common.item.equipment.bauble.TectonicGirdleItem",
             "velrondevs.botania.common.item.relic.RingOfOdinItem");
-    static final List<String> BOTANIA_BAUBLE_IDS = List.of("botania:pixie_ring", "botania:reach_ring", "botania:knockback_belt", "botania:odin_ring");
+    static final List<String> BOTANIA_BAUBLE_IDS = List.of("botania:pixie_ring", "botania:reach_ring",
+            "botania:knockback_belt", "botania:odin_ring");
 
     private boolean startupDone;
-    /** Curios' SlotAttribute.getOrCreate and CuriosApi.getSlots, looked up once (the server's list is read every second for 30 s). */
+    /**
+     * Curios' SlotAttribute.getOrCreate and CuriosApi.getSlots, looked up once (the server's list is read every second
+     * for 30 s).
+     */
     private Method slotAttributeGetOrCreate;
     private Method curiosGetSlots;
     private final Set<String> curiosNames = new HashSet<>();
@@ -96,7 +101,8 @@ public final class TooltipThreadFixes {
 
     public TooltipThreadFixes(IEventBus modBus) {
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, ScreenEvent.Init.Post.class, this::onFirstScreen);
-        NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, ScreenEvent.Init.Post.class, this::onCreativeScreen);
+        NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, ScreenEvent.Init.Post.class,
+                this::onCreativeScreen);
         if (loaded("curios")) {
             NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingIn.class, e -> {
                 joinWarned = false;
@@ -114,7 +120,8 @@ public final class TooltipThreadFixes {
             });
         }
         // NeoForge sends this one priority at a time across all mods, so LOWEST runs after every other mod has added
-        // or moved items (a later insertAfter() naming one of the baubles would no longer find it once its data changed)
+        // or moved items (a later insertAfter() naming one of the baubles would no longer find it once its data
+        // changed)
         if (loaded("botania")) {
             modBus.addListener(EventPriority.LOWEST, false, BuildCreativeModeTabContentsEvent.class, this::onBuildTab);
         }
@@ -148,10 +155,13 @@ public final class TooltipThreadFixes {
             }
             // An empty stack: the handler fills its lists, then returns without adding a line
             handler.getMethod("onTooltip", ItemTooltipEvent.class).invoke(null,
-                    new ItemTooltipEvent(ItemStack.EMPTY, null, new ArrayList<>(), TooltipFlag.NORMAL, Item.TooltipContext.EMPTY));
-            LOG.info("[Tooltip Thread Fixes] Filled Applied Botanical Machinery's tooltip lists ({} machine blocks)", ((Collection<?>) lists.get(null)).size());
+                    new ItemTooltipEvent(ItemStack.EMPTY, null, new ArrayList<>(), TooltipFlag.NORMAL,
+                    Item.TooltipContext.EMPTY));
+            LOG.info("[Tooltip Thread Fixes] Filled Applied Botanical Machinery's tooltip lists ({} machine blocks)",
+                    ((Collection<?>) lists.get(null)).size());
         } catch (Throwable e) {
-            LOG.warn("[Tooltip Thread Fixes] Could not fill Applied Botanical Machinery's tooltip lists: {}", e.toString());
+            LOG.warn("[Tooltip Thread Fixes] Could not fill Applied Botanical Machinery's tooltip lists: {}",
+                    e.toString());
         }
     }
 
@@ -162,7 +172,8 @@ public final class TooltipThreadFixes {
             return;
         }
         try {
-            Object format = Class.forName("dev.simulated_team.simulated.client.BlockPropertiesTooltip").getField("DECIMAL_FORMAT").get(null);
+            Object format = Class.forName("dev.simulated_team.simulated.client.BlockPropertiesTooltip")
+                    .getField("DECIMAL_FORMAT").get(null);
             String text = ((NumberFormat) format).format(1.25);
             LOG.info("[Tooltip Thread Fixes] Set up Simulated's tooltip number format (1.25 -> {})", text);
         } catch (Throwable e) {
@@ -170,11 +181,12 @@ public final class TooltipThreadFixes {
         }
     }
 
-    // Curios -----------------------------------------------------------------------------------------------------------
+    // Curios ----------------------------------------------------------------------------------------------------------
 
     private int createCuriosSlots(Collection<String> names) throws ReflectiveOperationException {
         if (slotAttributeGetOrCreate == null) {
-            slotAttributeGetOrCreate = Class.forName("top.theillusivec4.curios.api.SlotAttribute").getMethod("getOrCreate", String.class);
+            slotAttributeGetOrCreate = Class.forName("top.theillusivec4.curios.api.SlotAttribute")
+                    .getMethod("getOrCreate", String.class);
         }
         Method getOrCreate = slotAttributeGetOrCreate;
         int added = 0;
@@ -236,7 +248,8 @@ public final class TooltipThreadFixes {
                 return;
             }
             if (curiosGetSlots == null) {
-                curiosGetSlots = Class.forName("top.theillusivec4.curios.api.CuriosApi").getMethod("getSlots", Level.class);
+                curiosGetSlots = Class.forName("top.theillusivec4.curios.api.CuriosApi").getMethod("getSlots",
+                        Level.class);
             }
             Object slots = curiosGetSlots.invoke(null, level);
             List<String> names = new ArrayList<>();
@@ -249,13 +262,14 @@ public final class TooltipThreadFixes {
             }
         } catch (Throwable e) {
             if (!joinWarned) {
-                LOG.warn("[Tooltip Thread Fixes] Could not create Curios slot attributes from the server's list: {}", e.toString());
+                LOG.warn("[Tooltip Thread Fixes] Could not create Curios slot attributes from the server's list: {}",
+                        e.toString());
             }
             joinWarned = true;
         }
     }
 
-    // Botania ----------------------------------------------------------------------------------------------------------
+    // Botania ---------------------------------------------------------------------------------------------------------
 
     private record Botania(Class<?> baubleItem, Method getUuid, List<Class<?>> classes) {}
 
@@ -318,13 +332,17 @@ public final class TooltipThreadFixes {
             botaniaMs += System.currentTimeMillis() - start;
         } catch (Throwable e) {
             if (!botaniaWarned) {
-                LOG.warn("[Tooltip Thread Fixes] Could not give Botania baubles their UUID in a creative tab: {}", e.toString());
+                LOG.warn("[Tooltip Thread Fixes] Could not give Botania baubles their UUID in a creative tab: {}",
+                        e.toString());
             }
             botaniaWarned = true;
         }
     }
 
-    /** When the creative inventory opens after the tabs were built, checks the search list for baubles still without one. */
+    /**
+     * When the creative inventory opens after the tabs were built, checks the search list for baubles still without
+     * one.
+     */
     private void onCreativeScreen(ScreenEvent.Init.Post event) {
         if (botaniaTabs == botaniaChecked || !(event.getScreen() instanceof CreativeModeInventoryScreen)) {
             return;
@@ -336,24 +354,27 @@ public final class TooltipThreadFixes {
                     + " creative tab builds (" + botaniaMs + " ms in all)";
             // The search list is a set that compares item and data, so a plain stack only matches one without a UUID
             if (!(items instanceof Set<ItemStack> set)) {
-                LOG.info("[Tooltip Thread Fixes] {}; the creative search list is not a set, so it was not checked", summary);
+                LOG.info("[Tooltip Thread Fixes] {}; the creative search list is not a set, so it was not checked",
+                        summary);
                 return;
             }
             List<String> without = new ArrayList<>();
             for (String id : BOTANIA_BAUBLE_IDS) {
                 ResourceLocation rl = ResourceLocation.parse(id);
-                if (BuiltInRegistries.ITEM.containsKey(rl) && set.contains(new ItemStack(BuiltInRegistries.ITEM.get(rl)))) {
+                if (BuiltInRegistries.ITEM.containsKey(rl)
+                        && set.contains(new ItemStack(BuiltInRegistries.ITEM.get(rl)))) {
                     without.add(id);
                 }
             }
             if (!without.isEmpty()) {
-                LOG.warn("[Tooltip Thread Fixes] The creative search list still has Botania baubles without a UUID: {}", without);
-            }
-            else {
+                LOG.warn("[Tooltip Thread Fixes] The creative search list still has Botania baubles without a UUID: {}",
+                        without);
+            } else {
                 LOG.info("[Tooltip Thread Fixes] {}; none left without one in the creative search list", summary);
             }
         } catch (Throwable e) {
-            LOG.warn("[Tooltip Thread Fixes] Could not check the creative search list for Botania baubles: {}", e.toString());
+            LOG.warn("[Tooltip Thread Fixes] Could not check the creative search list for Botania baubles: {}",
+                    e.toString());
         }
     }
 }
