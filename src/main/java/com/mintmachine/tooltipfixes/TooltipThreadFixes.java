@@ -15,7 +15,6 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import org.slf4j.Logger;
 
-import com.google.common.collect.Multimap;
 import com.mojang.logging.LogUtils;
 
 import net.minecraft.client.Minecraft;
@@ -209,11 +208,22 @@ public final class TooltipThreadFixes {
         if (!loaded("curios")) {
             return;
         }
-        try {
-            List<String> names = new ArrayList<>(CURIOS_SLOTS);
-            if (loaded("relics")) {
-                names.addAll(relicsSlotNames());
+        List<String> names = new ArrayList<>(CURIOS_SLOTS);
+        if (loaded("relics")) {
+            // Kept apart from the list above: if Relics can't be read, those names are still created
+            try {
+                RelicSlots.Found found = relicsSlotNames();
+                names.addAll(found.names());
+                if (found.relics() > 0 && found.withMethod() == 0) {
+                    LOG.warn("[Tooltip Thread Fixes] Relics' items no longer say which slots they add (a Relics "
+                            + "update?); the built-in slot list and the server's list are still used");
+                }
+            } catch (Throwable e) {
+                LOG.warn("[Tooltip Thread Fixes] Could not read Relics' slot names; the built-in slot list and the "
+                        + "server's list are still used: {}", e.toString());
             }
+        }
+        try {
             int added = createCuriosSlots(names);
             LOG.info("[Tooltip Thread Fixes] Created {} Curios slot attributes at startup", added);
         } catch (Throwable e) {
@@ -221,29 +231,16 @@ public final class TooltipThreadFixes {
         }
     }
 
-    /** The slot names Relics' items add slots to ("+1 ring slot"), from each relic's slot modifiers. */
-    private static List<String> relicsSlotNames() throws ReflectiveOperationException {
+    /** The slot names Relics' items add slots to ("+1 charm slot"), from each relic's slot modifiers. */
+    private static RelicSlots.Found relicsSlotNames() throws ReflectiveOperationException {
         Class<?> relic = Class.forName("it.hurts.sskirillss.relics.items.relics.base.RelicItem");
-        Method slotModifiers = relic.getMethod("getSlotModifiers", ItemStack.class);
-        List<String> names = new ArrayList<>();
+        List<Item> relics = new ArrayList<>();
         for (Item item : BuiltInRegistries.ITEM) {
-            if (!relic.isInstance(item)) {
-                continue;
-            }
-            try {
-                Object slots = slotModifiers.invoke(item, new ItemStack(item));
-                if (slots == null) {
-                    continue;
-                }
-                Object modifiers = slots.getClass().getMethod("getModifiers").invoke(slots);
-                for (Object key : ((Multimap<?, ?>) modifiers).keySet()) {
-                    names.add(String.valueOf(key));
-                }
-            } catch (Throwable ignored) {
-                // One relic that can't say doesn't stop the others
+            if (relic.isInstance(item)) {
+                relics.add(item);
             }
         }
-        return names;
+        return RelicSlots.names(relics, item -> new ItemStack((Item) item));
     }
 
     private void checkServerSlots() {
