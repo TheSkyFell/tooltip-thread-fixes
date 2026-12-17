@@ -2,7 +2,7 @@
 
 A NeoForge 1.21.1 mod, made for the Create: Mint & Machine modpack. Mod ID: `tooltip_thread_fixes`.
 
-Client only. Stops the creative-search crashes caused by mods whose tooltip code isn't safe the first time two threads run it (Applied Botanical Machinery, Create: Simulated, Curios with Relics, Botania Revived), by running each first use ahead of time on the main thread. Every mod is optional.
+Client only. Stops the creative-search crashes caused by mods whose tooltip code isn't safe the first time two threads run it (Applied Botanical Machinery, Create: Simulated, Curios with Relics, Accessories, Botania Revived), by running each first use ahead of time on the main thread. Every mod is optional.
 
 **Settings:** none
 

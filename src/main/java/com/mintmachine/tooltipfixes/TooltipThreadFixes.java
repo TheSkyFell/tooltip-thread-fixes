@@ -53,15 +53,17 @@ import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
  * <li>Curios 9.6 (with Relics, or Cataclysm's belts): SlotAttribute.getOrCreate keeps one attribute per slot name in a
  * plain HashMap and creates it on first use, so two threads creating the same new name throw
  * ConcurrentModificationException. Once a name exists it only reads the map.</li>
+ * <li>Accessories 1.1.0-beta.54: SlotAttribute.getAttributeHolder does the same with its own plain HashMap. With the
+ * Accessories Compatibility Layer, Curios' getOrCreate is sent there too (under the Accessories slot name).</li>
  * <li>Botania Revived 2.0.4: four baubles write a UUID into their own stack the first time their attribute modifiers
  * are read, and Curios reads them for every tooltip. The creative tabs and the search index share the same stacks, so
  * two threads can write one stack at once (ArrayIndexOutOfBoundsException in PatchedDataComponentMap.set).</li>
  * </ul>
  * Each first use is done ahead of time on the main thread: at the first screen (after everything is registered and
- * before a world loads); for Curios also the server's slot names at each world join (a dedicated server sends them a
- * moment after the join, so they're checked once a second for 30 seconds); for Botania while each creative tab is
- * built. Other mods are reached by reflection, so each part only runs when its mod is installed, and a version that
- * doesn't match only logs a warning. Was the Create: Mint &amp; Machine script tooltip_thread_fixes.js.
+ * before a world loads); for Curios and Accessories also the server's slot names at each world join (a dedicated
+ * server sends them a moment after the join, so they're checked once a second for 30 seconds); for Botania while each
+ * creative tab is built. Other mods are reached by reflection, so each part only runs when its mod is installed, and
+ * a version that doesn't match only logs a warning. Was the Create: Mint &amp; Machine script tooltip_thread_fixes.js.
  */
 @Mod(value = TooltipThreadFixes.MOD_ID, dist = Dist.CLIENT)
 public final class TooltipThreadFixes {
@@ -73,6 +75,15 @@ public final class TooltipThreadFixes {
             "belt", "body", "bracelet", "bundle", "card", "charm", "curio", "dynamic_lantern", "elytra", "feet",
             "goggles",
             "hands", "head", "linked_typewriter", "necklace", "ring", "rings", "talisman", "tank", "waist");
+
+    /**
+     * Every Accessories slot name the Create: Mint &amp; Machine pack has: Accessories' own, the pack's, and the Curios
+     * ones under the names the Accessories Compatibility Layer gives them.
+     */
+    static final List<String> ACCESSORIES_SLOTS = List.of("air_tank", "an_focus", "anklet", "any", "aviator_goggles",
+            "back", "backpack", "bank_meter", "belt", "bundle", "cape", "card", "charm", "compass", "deep_learner",
+            "dynamic_lantern", "elytra", "face", "geiger_counter", "goggles", "hand", "hat", "jetpack",
+            "linked_typewriter", "map", "necklace", "ring", "rings", "shoes", "talisman", "tank", "waist", "wrist");
 
     static final List<String> BOTANIA_BAUBLE_CLASSES = List.of(
             "velrondevs.botania.common.item.equipment.bauble.GreatFairyRingItem",
@@ -90,8 +101,13 @@ public final class TooltipThreadFixes {
     private Method slotAttributeGetOrCreate;
     private Method curiosGetSlots;
     private final Set<String> curiosNames = new HashSet<>();
+    /** Accessories' SlotAttribute.getAttributeHolder and SlotTypeLoader.getSlotTypes, looked up once. */
+    private Method accessoriesGetAttributeHolder;
+    private Method accessoriesGetSlotTypes;
+    private final Set<String> accessoriesNames = new HashSet<>();
     private int joinTicks;
     private boolean joinWarned;
+    private boolean accessoriesJoinWarned;
 
     // Creative tabs can be built on more than one thread (the game's and JEI's), so these are shared safely
     private Botania botania;
@@ -107,9 +123,10 @@ public final class TooltipThreadFixes {
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, ScreenEvent.Init.Post.class, this::onFirstScreen);
         NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, ScreenEvent.Init.Post.class,
                 this::onCreativeScreen);
-        if (loaded("curios")) {
+        if (loaded("curios") || loaded("accessories")) {
             NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingIn.class, e -> {
                 joinWarned = false;
+                accessoriesJoinWarned = false;
                 checkServerSlots();
                 joinTicks = 600;
             });
@@ -143,6 +160,7 @@ public final class TooltipThreadFixes {
         fillAbmLists();
         warmSimulatedFormat();
         warmCuriosAtStartup();
+        warmAccessoriesAtStartup();
     }
 
     // Applied Botanical Machinery ------------------------------------------------------------------------------------
@@ -244,11 +262,20 @@ public final class TooltipThreadFixes {
     }
 
     private void checkServerSlots() {
+        Level level = Minecraft.getInstance().level;
+        if (level == null) {
+            return;
+        }
+        if (loaded("curios")) {
+            checkServerCuriosSlots(level);
+        }
+        if (loaded("accessories")) {
+            checkServerAccessoriesSlots(level);
+        }
+    }
+
+    private void checkServerCuriosSlots(Level level) {
         try {
-            Level level = Minecraft.getInstance().level;
-            if (level == null) {
-                return;
-            }
             if (curiosGetSlots == null) {
                 curiosGetSlots = Class.forName("top.theillusivec4.curios.api.CuriosApi").getMethod("getSlots",
                         Level.class);
@@ -268,6 +295,63 @@ public final class TooltipThreadFixes {
                         e.toString());
             }
             joinWarned = true;
+        }
+    }
+
+    // Accessories -----------------------------------------------------------------------------------------------------
+
+    private int createAccessoriesSlots(Collection<String> names) throws ReflectiveOperationException {
+        if (accessoriesGetAttributeHolder == null) {
+            accessoriesGetAttributeHolder = Class.forName("io.wispforest.accessories.api.attributes.SlotAttribute")
+                    .getMethod("getAttributeHolder", String.class);
+        }
+        Method getAttributeHolder = accessoriesGetAttributeHolder;
+        int added = 0;
+        for (String name : names) {
+            if (!accessoriesNames.add(name)) {
+                continue;
+            }
+            getAttributeHolder.invoke(null, name);
+            added++;
+        }
+        return added;
+    }
+
+    private void warmAccessoriesAtStartup() {
+        if (!loaded("accessories")) {
+            return;
+        }
+        try {
+            int added = createAccessoriesSlots(ACCESSORIES_SLOTS);
+            LOG.info("[Tooltip Thread Fixes] Created {} Accessories slot attributes at startup", added);
+        } catch (Throwable e) {
+            LOG.warn("[Tooltip Thread Fixes] Could not create Accessories slot attributes at startup: {}",
+                    e.toString());
+        }
+    }
+
+    private void checkServerAccessoriesSlots(Level level) {
+        try {
+            if (accessoriesGetSlotTypes == null) {
+                accessoriesGetSlotTypes = Class.forName("io.wispforest.accessories.data.SlotTypeLoader")
+                        .getMethod("getSlotTypes", Level.class);
+            }
+            Object slots = accessoriesGetSlotTypes.invoke(null, level);
+            List<String> names = new ArrayList<>();
+            for (Object key : ((Map<?, ?>) slots).keySet()) {
+                names.add(String.valueOf(key));
+            }
+            int added = createAccessoriesSlots(names);
+            if (added > 0) {
+                LOG.info("[Tooltip Thread Fixes] Created {} more Accessories slot attributes from the server's list",
+                        added);
+            }
+        } catch (Throwable e) {
+            if (!accessoriesJoinWarned) {
+                LOG.warn("[Tooltip Thread Fixes] Could not create Accessories slot attributes from the server's "
+                        + "list: {}", e.toString());
+            }
+            accessoriesJoinWarned = true;
         }
     }
 
