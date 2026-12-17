@@ -1,0 +1,12 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.mintmachine.tooltipfixes.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "ClientExtensionsManagerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

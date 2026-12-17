@@ -4,6 +4,8 @@ A NeoForge 1.21.1 mod, made for the Create: Mint & Machine modpack. Mod ID: `too
 
 Client only. Stops the creative-search crashes caused by mods whose tooltip code isn't safe the first time two threads run it (Applied Botanical Machinery, Create: Simulated, Curios with Relics, Accessories, Botania Revived), by running each first use ahead of time on the main thread. Every mod is optional.
 
+Since 1.0.5 it also stops a start-up crash, "Duplicate client extensions registration for ...", when a mod registers a block's, item's, mob effect's or fluid type's client extensions twice **with the same class** (seen for Create's belt with Create Aeronautics: Gadgets & Gizmos 2.2.3). A mixin on NeoForge's `ClientExtensionsManager.register` keeps the first object and logs a warning naming the block or item. A duplicate of a different class still stops the game, since it isn't clear which one is right. The real fix belongs in the mod that registers twice; this only keeps the game starting meanwhile.
+
 **Settings:** none
 
 ## Reporting a problem

@@ -12,7 +12,11 @@ authors="${mod_authors}"
 credits="Made for the Create: Mint & Machine modpack"
 description='''
 Client only. Stops crashes when the creative inventory's search is used, caused by mods whose tooltip code breaks when two threads run it for the first time at once (the creative search index is built on a background thread while tooltips are drawn). It runs each of those first uses ahead of time on the main thread: Applied Botanical Machinery's tooltip lists, Create: Simulated's number format, Curios' and Accessories' slot attributes (with Relics' and the server's slot names) and Botania's bauble UUIDs. Each part only runs when its mod is installed.
+Also stops a start-up crash ("Duplicate client extensions registration") when a mod registers a block's or item's client extensions twice with the same class: the first one is kept and a warning is logged. Duplicates of different classes still stop the game.
 '''
+
+[[mixins]]
+config="tooltip_thread_fixes.mixins.json"
 
 [[dependencies.${mod_id}]]
     modId="neoforge"
