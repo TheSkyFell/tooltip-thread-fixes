@@ -6,6 +6,8 @@ Client only. Stops the creative-search crashes caused by mods whose tooltip code
 
 Since 1.0.5 it also stops a start-up crash, "Duplicate client extensions registration for ...", when a mod registers a block's, item's, mob effect's or fluid type's client extensions twice **with the same class** (seen for Create's belt with Create Aeronautics: Gadgets & Gizmos 2.2.3). A mixin on NeoForge's `ClientExtensionsManager.register` keeps the first object and logs a warning naming the block or item. A duplicate of a different class still stops the game, since it isn't clear which one is right. The real fix belongs in the mod that registers twice; this only keeps the game starting meanwhile.
 
+Since 1.0.6 it also fixes The Undergarden 0.9.7's Infuser page in JEI, which showed no recipes once a pack added an item infusing recipe: the Undergarden's JEI plugin passed every Infusing recipe to a category that only takes Infuser conversions, and JEI rejected the whole list. The list is filtered down to the conversions.
+
 **Settings:** none
 
 ## Reporting a problem
